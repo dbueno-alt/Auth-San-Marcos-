@@ -75,6 +75,18 @@ class AuthServiceTest {
   }
 
   @Test
+  void loginRechazaUnaClaveIncorrectaSinGuardarLaSesion() {
+    Usuario usuario = crearUsuario(0L);
+    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.of(usuario));
+    when(encoder.matches("clave-incorrecta", "hash")).thenReturn(false);
+
+    assertThrows(BadCredentialsException.class,
+      () -> servicio.login(new LoginRequest(CORREO, "clave-incorrecta")));
+
+    verify(usuarios, never()).save(usuario);
+  }
+
+  @Test
   void renovarRotaLaVersionYEntregaUnNuevoParDeTokens() {
     Usuario usuario = crearUsuario(4L);
     Claims claims = claimsRefresh(CORREO, 4L);
