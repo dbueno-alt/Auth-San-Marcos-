@@ -252,6 +252,15 @@ class AuthServiceTest {
   }
 
   @Test
+  void cambiarEstadoActivoRechazaUnUsuarioInexistente() {
+    when(usuarios.findById(99L)).thenReturn(Optional.empty());
+
+    assertThrows(IllegalArgumentException.class, () -> servicio.cambiarEstadoActivo(99L, false));
+
+    verify(usuarios, never()).save(any(Usuario.class));
+  }
+
+  @Test
   void renovarRotaLaVersionYEntregaUnNuevoParDeTokens() {
     Usuario usuario = crearUsuario(4L);
     Claims claims = claimsRefresh(CORREO, 4L);
