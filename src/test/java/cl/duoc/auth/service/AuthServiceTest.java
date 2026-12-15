@@ -62,6 +62,19 @@ class AuthServiceTest {
   }
 
   @Test
+  void loginRechazaUnaCuentaDesactivadaAntesDeVerificarLaClave() {
+    Usuario usuario = crearUsuario(0L);
+    usuario.setActivo(false);
+    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.of(usuario));
+
+    assertThrows(BadCredentialsException.class,
+      () -> servicio.login(new LoginRequest(CORREO, "clave-segura")));
+
+    verify(encoder, never()).matches("clave-segura", "hash");
+    verify(usuarios, never()).save(usuario);
+  }
+
+  @Test
   void renovarRotaLaVersionYEntregaUnNuevoParDeTokens() {
     Usuario usuario = crearUsuario(4L);
     Claims claims = claimsRefresh(CORREO, 4L);
