@@ -6,6 +6,7 @@ import cl.duoc.auth.repository.UsuarioRepository;
 import cl.duoc.auth.security.JwtService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import java.util.List;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -16,8 +17,7 @@ public class AuthService {
   private final PasswordEncoder encoder;
   private final JwtService jwt;
 
-  public AuthService(UsuarioRepository usuarios,
-      PasswordEncoder encoder, JwtService jwt) {
+  public AuthService(UsuarioRepository usuarios, PasswordEncoder encoder, JwtService jwt) {
     this.usuarios = usuarios;
     this.encoder = encoder;
     this.jwt = jwt;
@@ -26,6 +26,9 @@ public class AuthService {
   public LoginResponse login(LoginRequest request) {
     Usuario usuario = usuarios.findByCorreoIgnoreCase(request.correo().trim())
       .orElseThrow(() -> new BadCredentialsException("Credenciales inválidas. Verifica tu correo y contraseña."));
+    if (!usuario.isActivo()) {
+      throw new BadCredentialsException("Tu cuenta se encuentra desactivada. Contacta al administrador.");
+    }
     if (!encoder.matches(request.password(), usuario.getPassword())) {
       throw new BadCredentialsException("Credenciales inválidas. Verifica tu correo y contraseña.");
     }
@@ -44,7 +47,7 @@ public class AuthService {
     nuevo.setRegion(request.region().trim());
     nuevo.setComuna(request.comuna().trim());
     nuevo.setRol("USER");
-
+    nuevo.setActivo(true);
     return construirRespuesta(nuevo);
   }
 
@@ -68,12 +71,74 @@ public class AuthService {
 
     Usuario usuario = usuarios.findByCorreoIgnoreCase(correo)
       .orElseThrow(this::tokenRenovacionInvalido);
-    if (((Number) version).longValue() != usuario.versionRefreshActual()) {
+    if (!usuario.isActivo() || ((Number) version).longValue() != usuario.versionRefreshActual()) {
       throw tokenRenovacionInvalido();
     }
 
     usuario.setRefreshVersion(usuario.versionRefreshActual() + 1);
     return emitirRespuesta(usuarios.save(usuario));
+  }
+
+  public List<UsuarioAdminResponse> listarTodos() {
+    return usuarios.findAll().stream().map(this::mapAdmin).toList();
+  }
+
+  public UsuarioAdminResponse crearDesdeAdmin(UsuarioAdminRequest req) {
+    String correoLimpio = req.correo().trim().toLowerCase();
+    if (usuarios.existsByCorreoIgnoreCase(correoLimpio)) {
+      throw new IllegalArgumentException("El correo electrónico ya está registrado.");
+    }
+    if (req.password() == null || req.password().trim().length() < 6) {
+      throw new IllegalArgumentException("La contraseña debe tener al menos 6 caracteres.");
+    }
+    Usuario u = new Usuario();
+    u.setNombre(req.nombre().trim());
+    u.setCorreo(correoLimpio);
+    u.setPassword(encoder.encode(req.password()));
+    u.setRegion(req.region().trim());
+    u.setComuna(req.comuna().trim());
+    u.setRol(req.rol());
+    u.setActivo(req.activo() != null ? req.activo() : true);
+    return mapAdmin(usuarios.save(u));
+  }
+
+  public UsuarioAdminResponse actualizarUsuario(Long id, UsuarioAdminRequest req) {
+    Usuario u = usuarios.findById(id)
+      .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+    String correoLimpio = req.correo().trim().toLowerCase();
+    if (!u.getCorreo().equalsIgnoreCase(correoLimpio) && usuarios.existsByCorreoIgnoreCase(correoLimpio)) {
+      throw new IllegalArgumentException("Ese correo ya pertenece a otro usuario.");
+    }
+    u.setNombre(req.nombre().trim());
+    u.setCorreo(correoLimpio);
+    if (req.password() != null && !req.password().isBlank()) {
+      if (req.password().length() < 6) {
+        throw new IllegalArgumentException("La nueva contraseña debe tener al menos 6 caracteres.");
+      }
+      u.setPassword(encoder.encode(req.password()));
+    }
+    u.setRegion(req.region().trim());
+    u.setComuna(req.comuna().trim());
+    u.setRol(req.rol());
+    if (req.activo() != null) {
+      u.setActivo(req.activo());
+    }
+    u.setRefreshVersion(u.versionRefreshActual() + 1);
+    return mapAdmin(usuarios.save(u));
+  }
+
+  public UsuarioAdminResponse cambiarEstadoActivo(Long id, boolean activo) {
+    Usuario u = usuarios.findById(id)
+      .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+    u.setActivo(activo);
+    u.setRefreshVersion(u.versionRefreshActual() + 1);
+    return mapAdmin(usuarios.save(u));
+  }
+
+  private UsuarioAdminResponse mapAdmin(Usuario u) {
+    return new UsuarioAdminResponse(
+      u.getId(), u.getNombre(), u.getCorreo(), u.getRegion(), u.getComuna(), u.getRol(), u.isActivo()
+    );
   }
 
   private LoginResponse construirRespuesta(Usuario u) {
