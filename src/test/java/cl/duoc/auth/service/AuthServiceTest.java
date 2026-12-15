@@ -18,6 +18,7 @@ import cl.duoc.auth.model.Usuario;
 import cl.duoc.auth.repository.UsuarioRepository;
 import cl.duoc.auth.security.JwtService;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -313,6 +314,15 @@ class AuthServiceTest {
     assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
 
     verify(usuarios, never()).save(any(Usuario.class));
+  }
+
+  @Test
+  void renovarRechazaUnJwtInvalidoAntesDeConsultarElUsuario() {
+    when(jwt.validar(REFRESH_ANTERIOR)).thenThrow(new JwtException("Token inválido"));
+
+    assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
+
+    verify(usuarios, never()).findByCorreoIgnoreCase(CORREO);
   }
 
   private Claims claimsRefresh(String correo, long version) {
