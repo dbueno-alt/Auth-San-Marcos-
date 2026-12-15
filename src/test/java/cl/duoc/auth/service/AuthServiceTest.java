@@ -6,6 +6,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import cl.duoc.auth.dto.LoginRequest;
 import cl.duoc.auth.dto.LoginResponse;
 import cl.duoc.auth.model.Usuario;
 import cl.duoc.auth.repository.UsuarioRepository;
@@ -39,6 +40,25 @@ class AuthServiceTest {
   @BeforeEach
   void prepararServicio() {
     servicio = new AuthService(usuarios, encoder, jwt);
+  }
+
+  @Test
+  void loginNormalizaElCorreoVerificaLaClaveYEmiteTokens() {
+    Usuario usuario = crearUsuario(0L);
+    LoginRequest request = new LoginRequest("  CLIENTE@EJEMPLO.CL  ", "clave-segura");
+    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.of(usuario));
+    when(encoder.matches("clave-segura", "hash")).thenReturn(true);
+    when(usuarios.save(usuario)).thenReturn(usuario);
+    when(jwt.generar(usuario)).thenReturn("access-nuevo");
+    when(jwt.generarRefresh(usuario)).thenReturn("refresh-nuevo");
+
+    LoginResponse respuesta = servicio.login(request);
+
+    assertEquals("access-nuevo", respuesta.token());
+    assertEquals("refresh-nuevo", respuesta.refreshToken());
+    assertEquals(1L, usuario.versionRefreshActual());
+    verify(encoder).matches("clave-segura", "hash");
+    verify(usuarios).save(usuario);
   }
 
   @Test
