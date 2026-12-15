@@ -19,6 +19,7 @@ import cl.duoc.auth.repository.UsuarioRepository;
 import cl.duoc.auth.security.JwtService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -258,6 +259,20 @@ class AuthServiceTest {
     assertThrows(IllegalArgumentException.class, () -> servicio.cambiarEstadoActivo(99L, false));
 
     verify(usuarios, never()).save(any(Usuario.class));
+  }
+
+  @Test
+  void listarTodosDevuelvePerfilesAdministrativosSinContrasenas() {
+    Usuario usuario = crearUsuario(0L);
+    when(usuarios.findAll()).thenReturn(List.of(usuario));
+
+    List<UsuarioAdminResponse> respuesta = servicio.listarTodos();
+
+    assertEquals(1, respuesta.size());
+    assertEquals(usuario.getNombre(), respuesta.get(0).nombre());
+    assertEquals(CORREO, respuesta.get(0).correo());
+    assertEquals("USER", respuesta.get(0).rol());
+    verify(usuarios).findAll();
   }
 
   @Test
