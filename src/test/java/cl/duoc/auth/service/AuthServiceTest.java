@@ -205,6 +205,21 @@ class AuthServiceTest {
   }
 
   @Test
+  void actualizarUsuarioRechazaUnCorreoQueYaPerteneceAOtraCuenta() {
+    Usuario usuario = crearUsuario(4L);
+    UsuarioAdminRequest request = new UsuarioAdminRequest(
+      "Cliente Actualizado", "ocupado@ejemplo.cl", "clave-nueva", "Maule", "Talca", "USER", true);
+    when(usuarios.findById(8L)).thenReturn(Optional.of(usuario));
+    when(usuarios.existsByCorreoIgnoreCase("ocupado@ejemplo.cl")).thenReturn(true);
+
+    assertThrows(IllegalArgumentException.class, () -> servicio.actualizarUsuario(8L, request));
+
+    verify(encoder, never()).encode("clave-nueva");
+    verify(usuarios, never()).save(usuario);
+    assertEquals(CORREO, usuario.getCorreo());
+  }
+
+  @Test
   void renovarRotaLaVersionYEntregaUnNuevoParDeTokens() {
     Usuario usuario = crearUsuario(4L);
     Claims claims = claimsRefresh(CORREO, 4L);
