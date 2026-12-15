@@ -180,6 +180,31 @@ class AuthServiceTest {
   }
 
   @Test
+  void actualizarUsuarioActualizaPerfilConservaClaveEnBlancoYRotaRefresh() {
+    Usuario usuario = crearUsuario(4L);
+    UsuarioAdminRequest request = new UsuarioAdminRequest(
+      "  Cliente Actualizado  ", " CLIENTE@EJEMPLO.CL ", "   ", " Maule ", " Talca ",
+      "RECEPCIONISTA", false);
+    when(usuarios.findById(8L)).thenReturn(Optional.of(usuario));
+    when(usuarios.save(usuario)).thenReturn(usuario);
+
+    UsuarioAdminResponse respuesta = servicio.actualizarUsuario(8L, request);
+
+    assertEquals("Cliente Actualizado", usuario.getNombre());
+    assertEquals(CORREO, usuario.getCorreo());
+    assertEquals("hash", usuario.getPassword());
+    assertEquals("Maule", usuario.getRegion());
+    assertEquals("Talca", usuario.getComuna());
+    assertEquals("RECEPCIONISTA", usuario.getRol());
+    assertFalse(usuario.isActivo());
+    assertEquals(5L, usuario.versionRefreshActual());
+    assertEquals("RECEPCIONISTA", respuesta.rol());
+    assertFalse(respuesta.activo());
+    verify(encoder, never()).encode("   ");
+    verify(usuarios).save(usuario);
+  }
+
+  @Test
   void renovarRotaLaVersionYEntregaUnNuevoParDeTokens() {
     Usuario usuario = crearUsuario(4L);
     Claims claims = claimsRefresh(CORREO, 4L);
