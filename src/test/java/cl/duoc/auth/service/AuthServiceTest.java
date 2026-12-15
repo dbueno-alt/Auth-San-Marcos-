@@ -239,6 +239,17 @@ class AuthServiceTest {
   }
 
   @Test
+  void actualizarUsuarioRechazaUnIdInexistenteSinGuardar() {
+    UsuarioAdminRequest request = new UsuarioAdminRequest(
+      "Cliente", CORREO, "clave-nueva", "O'Higgins", "Rancagua", "USER", true);
+    when(usuarios.findById(99L)).thenReturn(Optional.empty());
+
+    assertThrows(IllegalArgumentException.class, () -> servicio.actualizarUsuario(99L, request));
+
+    verify(usuarios, never()).save(any(Usuario.class));
+  }
+
+  @Test
   void cambiarEstadoActivoDesactivaLaCuentaYRotaRefresh() {
     Usuario usuario = crearUsuario(4L);
     when(usuarios.findById(8L)).thenReturn(Optional.of(usuario));
