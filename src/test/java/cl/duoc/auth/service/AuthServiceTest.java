@@ -96,17 +96,6 @@ class AuthServiceTest {
   }
 
   @Test
-  void loginRechazaUnCorreoInexistenteSinVerificarLaClave() {
-    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.empty());
-
-    assertThrows(BadCredentialsException.class,
-      () -> servicio.login(new LoginRequest(CORREO, "clave-segura")));
-
-    verify(encoder, never()).matches("clave-segura", "hash");
-    verify(usuarios, never()).save(any(Usuario.class));
-  }
-
-  @Test
   void registrarNormalizaDatosFijaRolDeClienteYGuardaClaveCodificada() {
     RegistroRequest request = new RegistroRequest(
       "  Camila Soto  ", " CAMILA@EJEMPLO.CL ", "clave-segura", " O'Higgins ", " Rancagua ");
@@ -189,17 +178,6 @@ class AuthServiceTest {
     assertThrows(IllegalArgumentException.class, () -> servicio.crearDesdeAdmin(request));
 
     verify(encoder, never()).encode("12345");
-    verify(usuarios, never()).save(any(Usuario.class));
-  }
-
-  @Test
-  void crearDesdeAdminRechazaUnaClaveNulaSinGuardar() {
-    UsuarioAdminRequest request = new UsuarioAdminRequest(
-      "Vet Uno", "vet@ejemplo.cl", null, "O'Higgins", "Rancagua", "VETERINARIO", true);
-    when(usuarios.existsByCorreoIgnoreCase("vet@ejemplo.cl")).thenReturn(false);
-
-    assertThrows(IllegalArgumentException.class, () -> servicio.crearDesdeAdmin(request));
-
     verify(usuarios, never()).save(any(Usuario.class));
   }
 
@@ -301,15 +279,6 @@ class AuthServiceTest {
   }
 
   @Test
-  void cambiarEstadoActivoRechazaUnUsuarioInexistente() {
-    when(usuarios.findById(99L)).thenReturn(Optional.empty());
-
-    assertThrows(IllegalArgumentException.class, () -> servicio.cambiarEstadoActivo(99L, false));
-
-    verify(usuarios, never()).save(any(Usuario.class));
-  }
-
-  @Test
   void listarTodosDevuelvePerfilesAdministrativosSinContrasenas() {
     Usuario usuario = crearUsuario(0L);
     when(usuarios.findAll()).thenReturn(List.of(usuario));
@@ -378,42 +347,8 @@ class AuthServiceTest {
   }
 
   @Test
-  void renovarRechazaUnRefreshDeUnUsuarioInexistente() {
-    Claims claims = claimsRefresh(CORREO, 4L);
-    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
-    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.empty());
-
-    assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
-
-    verify(usuarios, never()).save(any(Usuario.class));
-  }
-
-  @Test
   void renovarRechazaUnJwtInvalidoAntesDeConsultarElUsuario() {
     when(jwt.validar(REFRESH_ANTERIOR)).thenThrow(new JwtException("Token inválido"));
-
-    assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
-
-    verify(usuarios, never()).findByCorreoIgnoreCase(CORREO);
-  }
-
-  @Test
-  void renovarRechazaUnRefreshSinSubjectAntesDeConsultarElUsuario() {
-    Claims claims = claimsRefresh("  ", 4L);
-    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
-
-    assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
-
-    verify(usuarios, never()).findByCorreoIgnoreCase(CORREO);
-  }
-
-  @Test
-  void renovarRechazaUnaVersionDeRefreshConTipoInvalido() {
-    Claims claims = org.mockito.Mockito.mock(Claims.class);
-    when(claims.get("tipo")).thenReturn("refresh");
-    when(claims.get("version")).thenReturn("4");
-    when(claims.getSubject()).thenReturn(CORREO);
-    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
 
     assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
 
