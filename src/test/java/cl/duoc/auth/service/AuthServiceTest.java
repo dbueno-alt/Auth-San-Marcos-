@@ -250,6 +250,21 @@ class AuthServiceTest {
   }
 
   @Test
+  void actualizarUsuarioRechazaUnaClaveCortaSinModificarLaCuenta() {
+    Usuario usuario = crearUsuario(4L);
+    UsuarioAdminRequest request = new UsuarioAdminRequest(
+      "Otro nombre", CORREO, "12345", "Maule", "Talca", "USER", false);
+    when(usuarios.findById(8L)).thenReturn(Optional.of(usuario));
+
+    assertThrows(IllegalArgumentException.class, () -> servicio.actualizarUsuario(8L, request));
+
+    assertEquals("Cliente de prueba", usuario.getNombre());
+    assertEquals(CORREO, usuario.getCorreo());
+    verify(encoder, never()).encode("12345");
+    verify(usuarios, never()).save(usuario);
+  }
+
+  @Test
   void cambiarEstadoActivoDesactivaLaCuentaYRotaRefresh() {
     Usuario usuario = crearUsuario(4L);
     when(usuarios.findById(8L)).thenReturn(Optional.of(usuario));
