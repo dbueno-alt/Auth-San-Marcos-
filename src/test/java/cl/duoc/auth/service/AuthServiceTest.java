@@ -291,6 +291,19 @@ class AuthServiceTest {
     verify(usuarios, never()).save(usuario);
   }
 
+  @Test
+  void renovarRechazaUnaCuentaDesactivadaSinGuardarTokens() {
+    Usuario usuario = crearUsuario(4L);
+    usuario.setActivo(false);
+    Claims claims = claimsRefresh(CORREO, 4L);
+    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
+    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.of(usuario));
+
+    assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
+
+    verify(usuarios, never()).save(usuario);
+  }
+
   private Claims claimsRefresh(String correo, long version) {
     Claims claims = org.mockito.Mockito.mock(Claims.class);
     when(claims.get("tipo")).thenReturn("refresh");
