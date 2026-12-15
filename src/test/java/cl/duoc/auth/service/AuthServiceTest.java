@@ -96,6 +96,17 @@ class AuthServiceTest {
   }
 
   @Test
+  void loginRechazaUnCorreoInexistenteSinVerificarLaClave() {
+    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.empty());
+
+    assertThrows(BadCredentialsException.class,
+      () -> servicio.login(new LoginRequest(CORREO, "clave-segura")));
+
+    verify(encoder, never()).matches("clave-segura", "hash");
+    verify(usuarios, never()).save(any(Usuario.class));
+  }
+
+  @Test
   void registrarNormalizaDatosFijaRolDeClienteYGuardaClaveCodificada() {
     RegistroRequest request = new RegistroRequest(
       "  Camila Soto  ", " CAMILA@EJEMPLO.CL ", "clave-segura", " O'Higgins ", " Rancagua ");
