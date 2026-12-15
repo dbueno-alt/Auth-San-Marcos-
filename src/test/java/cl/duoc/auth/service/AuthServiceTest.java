@@ -193,6 +193,17 @@ class AuthServiceTest {
   }
 
   @Test
+  void crearDesdeAdminRechazaUnaClaveNulaSinGuardar() {
+    UsuarioAdminRequest request = new UsuarioAdminRequest(
+      "Vet Uno", "vet@ejemplo.cl", null, "O'Higgins", "Rancagua", "VETERINARIO", true);
+    when(usuarios.existsByCorreoIgnoreCase("vet@ejemplo.cl")).thenReturn(false);
+
+    assertThrows(IllegalArgumentException.class, () -> servicio.crearDesdeAdmin(request));
+
+    verify(usuarios, never()).save(any(Usuario.class));
+  }
+
+  @Test
   void actualizarUsuarioActualizaPerfilConservaClaveEnBlancoYRotaRefresh() {
     Usuario usuario = crearUsuario(4L);
     UsuarioAdminRequest request = new UsuarioAdminRequest(
