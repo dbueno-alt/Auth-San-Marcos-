@@ -220,6 +220,37 @@ class AuthServiceTest {
   }
 
   @Test
+  void actualizarUsuarioCodificaLaNuevaClaveYRotaRefresh() {
+    Usuario usuario = crearUsuario(2L);
+    UsuarioAdminRequest request = new UsuarioAdminRequest(
+      "Cliente", CORREO, "clave-nueva", "O'Higgins", "Rancagua", "USER", null);
+    when(usuarios.findById(8L)).thenReturn(Optional.of(usuario));
+    when(encoder.encode("clave-nueva")).thenReturn("hash-nuevo");
+    when(usuarios.save(usuario)).thenReturn(usuario);
+
+    servicio.actualizarUsuario(8L, request);
+
+    assertEquals("hash-nuevo", usuario.getPassword());
+    assertEquals(3L, usuario.versionRefreshActual());
+    verify(encoder).encode("clave-nueva");
+    verify(usuarios).save(usuario);
+  }
+
+  @Test
+  void cambiarEstadoActivoDesactivaLaCuentaYRotaRefresh() {
+    Usuario usuario = crearUsuario(4L);
+    when(usuarios.findById(8L)).thenReturn(Optional.of(usuario));
+    when(usuarios.save(usuario)).thenReturn(usuario);
+
+    UsuarioAdminResponse respuesta = servicio.cambiarEstadoActivo(8L, false);
+
+    assertFalse(usuario.isActivo());
+    assertEquals(5L, usuario.versionRefreshActual());
+    assertFalse(respuesta.activo());
+    verify(usuarios).save(usuario);
+  }
+
+  @Test
   void renovarRotaLaVersionYEntregaUnNuevoParDeTokens() {
     Usuario usuario = crearUsuario(4L);
     Claims claims = claimsRefresh(CORREO, 4L);
