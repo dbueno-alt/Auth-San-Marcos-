@@ -2,12 +2,15 @@ package cl.duoc.auth.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import cl.duoc.auth.dto.LoginRequest;
 import cl.duoc.auth.dto.LoginResponse;
+import cl.duoc.auth.dto.RegistroRequest;
 import cl.duoc.auth.model.Usuario;
 import cl.duoc.auth.repository.UsuarioRepository;
 import cl.duoc.auth.security.JwtService;
@@ -16,6 +19,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -84,6 +88,32 @@ class AuthServiceTest {
       () -> servicio.login(new LoginRequest(CORREO, "clave-incorrecta")));
 
     verify(usuarios, never()).save(usuario);
+  }
+
+  @Test
+  void registrarNormalizaDatosFijaRolDeClienteYGuardaClaveCodificada() {
+    RegistroRequest request = new RegistroRequest(
+      "  Camila Soto  ", " CAMILA@EJEMPLO.CL ", "clave-segura", " O'Higgins ", " Rancagua ");
+    when(usuarios.existsByCorreoIgnoreCase("camila@ejemplo.cl")).thenReturn(false);
+    when(encoder.encode("clave-segura")).thenReturn("hash-nuevo");
+    when(usuarios.save(any(Usuario.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+    when(jwt.generar(any(Usuario.class))).thenReturn("access-nuevo");
+    when(jwt.generarRefresh(any(Usuario.class))).thenReturn("refresh-nuevo");
+
+    LoginResponse respuesta = servicio.registrar(request);
+
+    ArgumentCaptor<Usuario> usuarioGuardado = ArgumentCaptor.forClass(Usuario.class);
+    verify(usuarios).save(usuarioGuardado.capture());
+    Usuario nuevo = usuarioGuardado.getValue();
+    assertEquals("Camila Soto", nuevo.getNombre());
+    assertEquals("camila@ejemplo.cl", nuevo.getCorreo());
+    assertEquals("hash-nuevo", nuevo.getPassword());
+    assertEquals("O'Higgins", nuevo.getRegion());
+    assertEquals("Rancagua", nuevo.getComuna());
+    assertEquals("USER", nuevo.getRol());
+    assertTrue(nuevo.isActivo());
+    assertEquals("access-nuevo", respuesta.token());
+    assertEquals("refresh-nuevo", respuesta.refreshToken());
   }
 
   @Test
