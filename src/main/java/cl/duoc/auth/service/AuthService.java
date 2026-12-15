@@ -4,6 +4,8 @@ import cl.duoc.auth.dto.*;
 import cl.duoc.auth.model.Usuario;
 import cl.duoc.auth.repository.UsuarioRepository;
 import cl.duoc.auth.security.JwtService;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,13 +45,46 @@ public class AuthService {
     nuevo.setComuna(request.comuna().trim());
     nuevo.setRol("USER");
 
-    Usuario guardado = usuarios.save(nuevo);
-    return construirRespuesta(guardado);
+    return construirRespuesta(nuevo);
+  }
+
+  public LoginResponse renovar(String refreshToken) {
+    Claims claims;
+    try {
+      claims = jwt.validar(refreshToken);
+    } catch (JwtException | IllegalArgumentException ex) {
+      throw tokenRenovacionInvalido();
+    }
+
+    Object version = claims.get("version");
+    if (!"refresh".equals(claims.get("tipo")) || !(version instanceof Number)) {
+      throw tokenRenovacionInvalido();
+    }
+
+    String correo = claims.getSubject();
+    if (correo == null || correo.isBlank()) {
+      throw tokenRenovacionInvalido();
+    }
+
+    Usuario usuario = usuarios.findByCorreoIgnoreCase(correo)
+      .orElseThrow(this::tokenRenovacionInvalido);
+    if (((Number) version).longValue() != usuario.versionRefreshActual()) {
+      throw tokenRenovacionInvalido();
+    }
+
+    usuario.setRefreshVersion(usuario.versionRefreshActual() + 1);
+    return emitirRespuesta(usuarios.save(usuario));
   }
 
   private LoginResponse construirRespuesta(Usuario u) {
+    u.setRefreshVersion(u.versionRefreshActual() + 1);
+    return emitirRespuesta(usuarios.save(u));
+  }
+
+  private LoginResponse emitirRespuesta(Usuario u) {
     return new LoginResponse(
       jwt.generar(u),
+      jwt.generarRefresh(u),
       u.getId(),
       u.getNombre(),
       u.getCorreo(),
@@ -57,5 +92,9 @@ public class AuthService {
       u.getRegion(),
       u.getComuna()
     );
+  }
+
+  private BadCredentialsException tokenRenovacionInvalido() {
+    return new BadCredentialsException("El token de renovación no es válido o ya fue utilizado.");
   }
 }

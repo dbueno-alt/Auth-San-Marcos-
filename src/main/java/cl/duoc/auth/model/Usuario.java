@@ -27,4 +27,11 @@ public class Usuario {
 
   @Column(nullable = false)
   private String rol;
+
+  @Column(name = "refresh_version")
+  private Long refreshVersion = 0L;
+
+  public long versionRefreshActual() {
+    return refreshVersion == null ? 0L : refreshVersion;
+  }
 }

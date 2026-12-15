@@ -3,6 +3,7 @@ package cl.duoc.auth.controller;
 import cl.duoc.auth.dto.ErrorResponse;
 import cl.duoc.auth.dto.LoginRequest;
 import cl.duoc.auth.dto.LoginResponse;
+import cl.duoc.auth.dto.RefreshTokenRequest;
 import cl.duoc.auth.dto.RegistroRequest;
 import cl.duoc.auth.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -64,6 +65,20 @@ public class AuthController {
   @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
   public LoginResponse login(@Valid @RequestBody LoginRequest request) {
     return auth.login(request);
+  }
+
+  @Operation(
+    summary = "Renovar los tokens de sesión",
+    description = "Valida un token de renovación vigente y devuelve un nuevo par de tokens. Cada renovación invalida el token de renovación anterior."
+  )
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Tokens renovados correctamente."),
+    @ApiResponse(responseCode = "400", description = "Falta el token de renovación."),
+    @ApiResponse(responseCode = "401", description = "Token de renovación vencido, inválido o ya utilizado.")
+  })
+  @PostMapping(value = "/renovar", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public LoginResponse renovar(@Valid @RequestBody RefreshTokenRequest request) {
+    return auth.renovar(request.refreshToken());
   }
 
   @Operation(

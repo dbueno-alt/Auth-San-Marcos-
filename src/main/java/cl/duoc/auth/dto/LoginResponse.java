@@ -2,10 +2,13 @@ package cl.duoc.auth.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-@Schema(name = "RespuestaAutenticacion", description = "Token JWT y perfil completo del usuario autenticado")
+@Schema(name = "RespuestaAutenticacion", description = "Tokens JWT y perfil completo del usuario autenticado")
 public record LoginResponse(
-  @Schema(description = "Token de acceso JWT Bearer (expira en 1 hora)", example = "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXRlcmluYXJpYS1zYW4tbWFyY29zLWF1dGgifQ...")
+  @Schema(description = "Token de acceso JWT Bearer (expira en 1 hora)")
   String token,
+
+  @Schema(description = "Token de renovación firmado; se envía únicamente al endpoint de renovación")
+  String refreshToken,
 
   @Schema(description = "Identificador único del usuario en base de datos", example = "1")
   Long id,

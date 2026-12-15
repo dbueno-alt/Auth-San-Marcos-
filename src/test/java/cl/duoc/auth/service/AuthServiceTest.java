@@ -1,0 +1,105 @@
+package cl.duoc.auth.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import cl.duoc.auth.dto.LoginResponse;
+import cl.duoc.auth.model.Usuario;
+import cl.duoc.auth.repository.UsuarioRepository;
+import cl.duoc.auth.security.JwtService;
+import io.jsonwebtoken.Claims;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+@ExtendWith(MockitoExtension.class)
+class AuthServiceTest {
+  private static final String CORREO = "cliente@ejemplo.cl";
+  private static final String REFRESH_ANTERIOR = "refresh-anterior";
+
+  @Mock
+  private UsuarioRepository usuarios;
+
+  @Mock
+  private PasswordEncoder encoder;
+
+  @Mock
+  private JwtService jwt;
+
+  private AuthService servicio;
+
+  @BeforeEach
+  void prepararServicio() {
+    servicio = new AuthService(usuarios, encoder, jwt);
+  }
+
+  @Test
+  void renovarRotaLaVersionYEntregaUnNuevoParDeTokens() {
+    Usuario usuario = crearUsuario(4L);
+    Claims claims = claimsRefresh(CORREO, 4L);
+    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
+    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.of(usuario));
+    when(usuarios.save(usuario)).thenReturn(usuario);
+    when(jwt.generar(usuario)).thenReturn("access-nuevo");
+    when(jwt.generarRefresh(usuario)).thenReturn("refresh-nuevo");
+
+    LoginResponse respuesta = servicio.renovar(REFRESH_ANTERIOR);
+
+    assertEquals(5L, usuario.versionRefreshActual());
+    assertEquals("access-nuevo", respuesta.token());
+    assertEquals("refresh-nuevo", respuesta.refreshToken());
+    verify(usuarios).save(usuario);
+  }
+
+  @Test
+  void renovarRechazaUnTokenDeAcceso() {
+    Claims claims = claimsRefresh(CORREO, 0L);
+    when(claims.get("tipo")).thenReturn("access");
+    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
+
+    assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
+
+    verify(usuarios, never()).findByCorreoIgnoreCase(CORREO);
+  }
+
+  @Test
+  void renovarRechazaUnRefreshAnteriorYaRotado() {
+    Usuario usuario = crearUsuario(5L);
+    Claims claims = claimsRefresh(CORREO, 4L);
+    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
+    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.of(usuario));
+
+    assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
+
+    verify(usuarios, never()).save(usuario);
+  }
+
+  private Claims claimsRefresh(String correo, long version) {
+    Claims claims = org.mockito.Mockito.mock(Claims.class);
+    when(claims.get("tipo")).thenReturn("refresh");
+    when(claims.get("version")).thenReturn(version);
+    when(claims.getSubject()).thenReturn(correo);
+    return claims;
+  }
+
+  private Usuario crearUsuario(long version) {
+    Usuario usuario = new Usuario();
+    usuario.setId(8L);
+    usuario.setNombre("Cliente de prueba");
+    usuario.setCorreo(CORREO);
+    usuario.setPassword("hash");
+    usuario.setRegion("O'Higgins");
+    usuario.setComuna("Rancagua");
+    usuario.setRol("USER");
+    usuario.setRefreshVersion(version);
+    return usuario;
+  }
+}
