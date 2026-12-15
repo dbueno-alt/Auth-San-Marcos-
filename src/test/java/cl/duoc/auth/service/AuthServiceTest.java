@@ -1,6 +1,7 @@
 package cl.duoc.auth.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,6 +12,8 @@ import static org.mockito.Mockito.when;
 import cl.duoc.auth.dto.LoginRequest;
 import cl.duoc.auth.dto.LoginResponse;
 import cl.duoc.auth.dto.RegistroRequest;
+import cl.duoc.auth.dto.UsuarioAdminRequest;
+import cl.duoc.auth.dto.UsuarioAdminResponse;
 import cl.duoc.auth.model.Usuario;
 import cl.duoc.auth.repository.UsuarioRepository;
 import cl.duoc.auth.security.JwtService;
@@ -126,6 +129,30 @@ class AuthServiceTest {
 
     verify(encoder, never()).encode("clave-segura");
     verify(usuarios, never()).save(any(Usuario.class));
+  }
+
+  @Test
+  void crearDesdeAdminGuardaDatosNormalizadosRolYEstadoSolicitados() {
+    UsuarioAdminRequest request = new UsuarioAdminRequest(
+      "  Vet Uno  ", " VET@EJEMPLO.CL ", "clave-segura", " O'Higgins ", " Rancagua ",
+      "VETERINARIO", false);
+    when(usuarios.existsByCorreoIgnoreCase("vet@ejemplo.cl")).thenReturn(false);
+    when(encoder.encode("clave-segura")).thenReturn("hash-nuevo");
+    when(usuarios.save(any(Usuario.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+
+    UsuarioAdminResponse respuesta = servicio.crearDesdeAdmin(request);
+
+    ArgumentCaptor<Usuario> usuarioGuardado = ArgumentCaptor.forClass(Usuario.class);
+    verify(usuarios).save(usuarioGuardado.capture());
+    Usuario nuevo = usuarioGuardado.getValue();
+    assertEquals("Vet Uno", nuevo.getNombre());
+    assertEquals("vet@ejemplo.cl", nuevo.getCorreo());
+    assertEquals("hash-nuevo", nuevo.getPassword());
+    assertEquals("VETERINARIO", nuevo.getRol());
+    assertFalse(nuevo.isActivo());
+    assertEquals("vet@ejemplo.cl", respuesta.correo());
+    assertEquals("VETERINARIO", respuesta.rol());
+    assertFalse(respuesta.activo());
   }
 
   @Test
