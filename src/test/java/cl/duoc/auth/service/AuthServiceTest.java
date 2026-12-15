@@ -335,6 +335,19 @@ class AuthServiceTest {
     verify(usuarios, never()).findByCorreoIgnoreCase(CORREO);
   }
 
+  @Test
+  void renovarRechazaUnaVersionDeRefreshConTipoInvalido() {
+    Claims claims = org.mockito.Mockito.mock(Claims.class);
+    when(claims.get("tipo")).thenReturn("refresh");
+    when(claims.get("version")).thenReturn("4");
+    when(claims.getSubject()).thenReturn(CORREO);
+    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
+
+    assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
+
+    verify(usuarios, never()).findByCorreoIgnoreCase(CORREO);
+  }
+
   private Claims claimsRefresh(String correo, long version) {
     Claims claims = org.mockito.Mockito.mock(Claims.class);
     when(claims.get("tipo")).thenReturn("refresh");
