@@ -156,6 +156,18 @@ class AuthServiceTest {
   }
 
   @Test
+  void crearDesdeAdminRechazaCorreoDuplicadoAntesDeCodificarLaClave() {
+    UsuarioAdminRequest request = new UsuarioAdminRequest(
+      "Vet Uno", " VET@EJEMPLO.CL ", "clave-segura", "O'Higgins", "Rancagua", "VETERINARIO", true);
+    when(usuarios.existsByCorreoIgnoreCase("vet@ejemplo.cl")).thenReturn(true);
+
+    assertThrows(IllegalArgumentException.class, () -> servicio.crearDesdeAdmin(request));
+
+    verify(encoder, never()).encode("clave-segura");
+    verify(usuarios, never()).save(any(Usuario.class));
+  }
+
+  @Test
   void renovarRotaLaVersionYEntregaUnNuevoParDeTokens() {
     Usuario usuario = crearUsuario(4L);
     Claims claims = claimsRefresh(CORREO, 4L);
