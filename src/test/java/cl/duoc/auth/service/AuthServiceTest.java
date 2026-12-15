@@ -117,6 +117,18 @@ class AuthServiceTest {
   }
 
   @Test
+  void registrarRechazaUnCorreoDuplicadoSinCodificarNiGuardar() {
+    RegistroRequest request = new RegistroRequest(
+      "Camila Soto", " CAMILA@EJEMPLO.CL ", "clave-segura", "O'Higgins", "Rancagua");
+    when(usuarios.existsByCorreoIgnoreCase("camila@ejemplo.cl")).thenReturn(true);
+
+    assertThrows(IllegalArgumentException.class, () -> servicio.registrar(request));
+
+    verify(encoder, never()).encode("clave-segura");
+    verify(usuarios, never()).save(any(Usuario.class));
+  }
+
+  @Test
   void renovarRotaLaVersionYEntregaUnNuevoParDeTokens() {
     Usuario usuario = crearUsuario(4L);
     Claims claims = claimsRefresh(CORREO, 4L);
