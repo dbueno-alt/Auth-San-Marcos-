@@ -304,6 +304,17 @@ class AuthServiceTest {
     verify(usuarios, never()).save(usuario);
   }
 
+  @Test
+  void renovarRechazaUnRefreshDeUnUsuarioInexistente() {
+    Claims claims = claimsRefresh(CORREO, 4L);
+    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
+    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.empty());
+
+    assertThrows(BadCredentialsException.class, () -> servicio.renovar(REFRESH_ANTERIOR));
+
+    verify(usuarios, never()).save(any(Usuario.class));
+  }
+
   private Claims claimsRefresh(String correo, long version) {
     Claims claims = org.mockito.Mockito.mock(Claims.class);
     when(claims.get("tipo")).thenReturn("refresh");
