@@ -28,6 +28,39 @@ Desde esta carpeta, en PowerShell:
 .\mvnw.cmd spring-boot:run
 ```
 
+## Entorno local con Docker Compose
+
+Este servicio se puede levantar junto a su propia base MySQL. Desde esta carpeta:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Completa en `.env` `AUTH_DB_PASSWORD`, `AUTH_DB_ROOT_PASSWORD` y `JWT_SECRET`. Genera un secreto Base64 en PowerShell con:
+
+```powershell
+$bytes = [byte[]]::new(64)
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
+
+Usa el mismo `JWT_SECRET` en el `.env` del servicio Back. Después ejecuta:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+Auth queda disponible en `http://localhost:8081` y su MySQL local en `127.0.0.1:3307`. Los datos persisten en el volumen `auth-mysql-data`. La base y el volumen de Citas se levantan por separado desde el repositorio Back. Este Compose está pensado para desarrollo local; no publiques sus contraseñas de ejemplo.
+
+Para detener los contenedores sin borrar la base:
+
+```powershell
+docker compose down
+```
+
 ## Endpoints
 
 - `POST /api/auth/registro`: crea una cuenta con rol `USER`.
