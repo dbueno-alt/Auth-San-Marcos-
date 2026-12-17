@@ -7,6 +7,7 @@ import cl.duoc.auth.security.JwtService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,7 @@ public class AuthService {
   }
 
   public LoginResponse login(LoginRequest request) {
-    Usuario usuario = usuarios.findByCorreoIgnoreCase(request.correo().trim())
+    Usuario usuario = usuarios.findByCorreoIgnoreCase(request.correo().trim().toLowerCase(Locale.ROOT))
       .orElseThrow(() -> new BadCredentialsException("Credenciales inválidas. Verifica tu correo y contraseña."));
     if (!usuario.isActivo()) {
       throw new BadCredentialsException("Tu cuenta se encuentra desactivada. Contacta al administrador.");
@@ -36,7 +37,7 @@ public class AuthService {
   }
 
   public LoginResponse registrar(RegistroRequest request) {
-    String correoLimpio = request.correo().trim().toLowerCase();
+    String correoLimpio = request.correo().trim().toLowerCase(Locale.ROOT);
     if (usuarios.existsByCorreoIgnoreCase(correoLimpio)) {
       throw new IllegalArgumentException("El correo electrónico ya está registrado.");
     }
@@ -52,6 +53,18 @@ public class AuthService {
   }
 
   public LoginResponse renovar(String refreshToken) {
+    Usuario usuario = usuarioDeRefreshVigente(refreshToken);
+    usuario.setRefreshVersion(usuario.versionRefreshActual() + 1);
+    return emitirRespuesta(usuarios.save(usuario));
+  }
+
+  public void cerrarSesion(String refreshToken) {
+    Usuario usuario = usuarioDeRefreshVigente(refreshToken);
+    usuario.setRefreshVersion(usuario.versionRefreshActual() + 1);
+    usuarios.save(usuario);
+  }
+
+  private Usuario usuarioDeRefreshVigente(String refreshToken) {
     Claims claims;
     try {
       claims = jwt.validar(refreshToken);
@@ -59,8 +72,11 @@ public class AuthService {
       throw tokenRenovacionInvalido();
     }
 
+    if (!"refresh".equals(claims.get("tipo"))) {
+      throw tokenRenovacionInvalido();
+    }
     Object version = claims.get("version");
-    if (!"refresh".equals(claims.get("tipo")) || !(version instanceof Number)) {
+    if (!(version instanceof Number)) {
       throw tokenRenovacionInvalido();
     }
 
@@ -74,9 +90,7 @@ public class AuthService {
     if (!usuario.isActivo() || ((Number) version).longValue() != usuario.versionRefreshActual()) {
       throw tokenRenovacionInvalido();
     }
-
-    usuario.setRefreshVersion(usuario.versionRefreshActual() + 1);
-    return emitirRespuesta(usuarios.save(usuario));
+    return usuario;
   }
 
   public List<UsuarioAdminResponse> listarTodos() {
@@ -84,7 +98,7 @@ public class AuthService {
   }
 
   public UsuarioAdminResponse crearDesdeAdmin(UsuarioAdminRequest req) {
-    String correoLimpio = req.correo().trim().toLowerCase();
+    String correoLimpio = req.correo().trim().toLowerCase(Locale.ROOT);
     if (usuarios.existsByCorreoIgnoreCase(correoLimpio)) {
       throw new IllegalArgumentException("El correo electrónico ya está registrado.");
     }
@@ -105,16 +119,17 @@ public class AuthService {
   public UsuarioAdminResponse actualizarUsuario(Long id, UsuarioAdminRequest req) {
     Usuario u = usuarios.findById(id)
       .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
-    String correoLimpio = req.correo().trim().toLowerCase();
+    String correoLimpio = req.correo().trim().toLowerCase(Locale.ROOT);
     if (!u.getCorreo().equalsIgnoreCase(correoLimpio) && usuarios.existsByCorreoIgnoreCase(correoLimpio)) {
       throw new IllegalArgumentException("Ese correo ya pertenece a otro usuario.");
     }
+    if (req.password() != null && !req.password().isBlank() && req.password().length() < 6) {
+      throw new IllegalArgumentException("La nueva contraseña debe tener al menos 6 caracteres.");
+    }
+
     u.setNombre(req.nombre().trim());
     u.setCorreo(correoLimpio);
     if (req.password() != null && !req.password().isBlank()) {
-      if (req.password().length() < 6) {
-        throw new IllegalArgumentException("La nueva contraseña debe tener al menos 6 caracteres.");
-      }
       u.setPassword(encoder.encode(req.password()));
     }
     u.setRegion(req.region().trim());

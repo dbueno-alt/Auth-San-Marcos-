@@ -311,8 +311,34 @@ class AuthServiceTest {
   }
 
   @Test
+  void cerrarSesionInvalidaElRefreshTokenVigente() {
+    Usuario usuario = crearUsuario(4L);
+    Claims claims = claimsRefresh(CORREO, 4L);
+    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
+    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.of(usuario));
+    when(usuarios.save(usuario)).thenReturn(usuario);
+
+    servicio.cerrarSesion(REFRESH_ANTERIOR);
+
+    assertEquals(5L, usuario.versionRefreshActual());
+    verify(usuarios).save(usuario);
+  }
+
+  @Test
+  void cerrarSesionRechazaUnRefreshTokenAnteriorYaRotado() {
+    Usuario usuario = crearUsuario(5L);
+    Claims claims = claimsRefresh(CORREO, 4L);
+    when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
+    when(usuarios.findByCorreoIgnoreCase(CORREO)).thenReturn(Optional.of(usuario));
+
+    assertThrows(BadCredentialsException.class, () -> servicio.cerrarSesion(REFRESH_ANTERIOR));
+
+    verify(usuarios, never()).save(usuario);
+  }
+
+  @Test
   void renovarRechazaUnTokenDeAcceso() {
-    Claims claims = claimsRefresh(CORREO, 0L);
+    Claims claims = org.mockito.Mockito.mock(Claims.class);
     when(claims.get("tipo")).thenReturn("access");
     when(jwt.validar(REFRESH_ANTERIOR)).thenReturn(claims);
 

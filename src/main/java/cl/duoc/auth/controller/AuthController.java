@@ -80,6 +80,21 @@ public class AuthController {
   }
 
   @Operation(
+    summary = "Cerrar sesión e invalidar el token de renovación",
+    description = "Revoca el refresh token vigente enviado por el cliente. El token de acceso actual deja de usarse en este navegador al borrar la sesión local."
+  )
+  @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "La sesión quedó cerrada y el refresh token fue invalidado."),
+    @ApiResponse(responseCode = "400", description = "Falta el token de renovación."),
+    @ApiResponse(responseCode = "401", description = "El refresh token es inválido, venció o ya fue utilizado.")
+  })
+  @PostMapping(value = "/cerrar-sesion", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<Void> cerrarSesion(@Valid @RequestBody RefreshTokenRequest request) {
+    auth.cerrarSesion(request.refreshToken());
+    return ResponseEntity.noContent().build();
+  }
+
+  @Operation(
     summary = "Registrar un nuevo cliente",
     description = "Crea una nueva cuenta con rol `USER` por defecto, cifra la contraseña con BCrypt y retorna automáticamente su sesión activa con JWT."
   )
