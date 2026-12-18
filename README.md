@@ -2,6 +2,8 @@
 
 Servicio Spring Boot independiente para registrar clientes, verificar credenciales y emitir JWT con el rol del usuario.
 
+Este repositorio es propietario de las cuentas y sus datos en su propia base MySQL. Auth emite y renueva JWT para que Back autorice las operaciones de citas; Auth no guarda ni consulta citas.
+
 ## Requisitos
 
 - Java 17 o superior.
