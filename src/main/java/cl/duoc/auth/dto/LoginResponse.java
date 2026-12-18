@@ -19,7 +19,7 @@ public record LoginResponse(
   @Schema(description = "Correo electrónico asociado a la cuenta", example = "admin@veterinariasanmarcos.cl")
   String correo,
 
-  @Schema(description = "Rol de autorización asignado (ADMIN, RECEPCIONISTA, VETERINARIO o USER)", example = "ADMIN")
+  @Schema(description = "Rol de autorización asignado (ADMIN o USER)", example = "ADMIN")
   String rol,
 
   @Schema(description = "Región registrada del usuario", example = "Región Metropolitana de Santiago")
